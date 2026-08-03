@@ -19,22 +19,17 @@ def remove_square_braces(data, col):
 
 def retrieve_time_in_minutes(duration):
 
-    units = re.findall(r"\d+ [a-z]+", duration)
-
-    total_time_in_minutes = 0
-
-    for i in range(len(units)):
-        if 'hr' in units[i]:
-            hour = int(units[i][:2].strip())
-            total_time_in_minutes += hour * 3600
-        elif 'min' in units[i]:
-            minute = int(units[i][:2].strip())
-            total_time_in_minutes += minute * 60
+    matches = re.findall(r"(\d+)\s*(hr|min|sec)", duration)
+    total_seconds = 0
+    for value, unit in matches:
+        value = int(value)
+        if unit == 'hr':
+            total_seconds += value * 3600
+        elif unit == 'min':
+            total_seconds += value * 60
         else:
-            second = int(units[i][:2].strip())
-            total_time_in_minutes += second
-
-    return total_time_in_minutes
+            total_seconds += value
+    return total_seconds / 60
 
 
 # Reading data
@@ -57,7 +52,7 @@ filtered_df = filtered_df.sort_values(by=['score', 'ranked'], ascending=[False, 
 filtered_df = filtered_df.reset_index(drop=True)
 
 # Now forward fill the ranked column
-filtered_df['ranked'] = filtered_df['ranked']
+filtered_df['ranked'] = filtered_df['ranked'].ffill()
 
 # Replacing [] brackets
 remove_square_braces(filtered_df, 'themes')
