@@ -11,8 +11,8 @@ pd.set_option('display.width', 0)
 
 def remove_square_braces(data, col):
 
-    data[col] = data[col].str.replace('[', '', regex=True)
-    data[col] = data[col].str.replace(']', '', regex=True)
+    data[col] = data[col].str.replace('[', '', regex=False)
+    data[col] = data[col].str.replace(']', '', regex=False)
     data[col] = data[col].str.strip()
 
     data.loc[data[col] == '', col] = '"Unlisted"'
@@ -30,6 +30,18 @@ def retrieve_time_in_minutes(duration):
         else:
             total_seconds += value
     return total_seconds / 60
+
+def remove_inverted_commas(s):
+    
+    res = re.split(',', s)
+
+    temp_list = []
+
+    for i in range(len(res)):
+        val = res[i].strip()
+        temp_list.append(val[1: len(val) - 1])
+
+    return ','.join(temp_list)
 
 
 # Reading data
@@ -55,11 +67,19 @@ filtered_df = filtered_df.reset_index(drop=True)
 filtered_df['ranked'] = filtered_df['ranked'].ffill()
 
 # Replacing [] brackets
-remove_square_braces(filtered_df, 'themes')
-remove_square_braces(filtered_df, 'producers')
-remove_square_braces(filtered_df, 'studios')
-remove_square_braces(filtered_df, 'genres')
-remove_square_braces(filtered_df, 'licensors')
+filtered_df['producers'] = filtered_df['producers'].apply(remove_square_braces)
+filtered_df['licensors'] = filtered_df['licensors'].apply(remove_square_braces)
+filtered_df['studios'] = filtered_df['studios'].apply(remove_square_braces)
+filtered_df['genres'] = filtered_df['genres'].apply(remove_square_braces)
+filtered_df['themes'] = filtered_df['themes'].apply(remove_square_braces)
+
+# Removing the inverted commas from the columns
+filtered_df['producers'] = filtered_df['producers'].apply(remove_inverted_commas)
+filtered_df['licensors'] = filtered_df['licensors'].apply(remove_inverted_commas)
+filtered_df['studios'] = filtered_df['studios'].apply(remove_inverted_commas)
+filtered_df['genres'] = filtered_df['genres'].apply(remove_inverted_commas)
+filtered_df['themes'] = filtered_df['themes'].apply(remove_inverted_commas)
+
 
 # Retrieving time in minutes from duration column
 filtered_df['duration'] = filtered_df['duration'].apply(retrieve_time_in_minutes)
