@@ -6,9 +6,12 @@ pd.set_option('display.max_columns', 100)
 pd.set_option('display.max_rows', 30000)
 pd.set_option('display.width', 0)
 
+# Constants
+DURATION_PATTERN = re.compile(r"(\d+)\s*(hr|min|sec)")
+ITEM_TYPES_DROPPED  = ['Music','CM','PV','Unknown']
+COLUMNS_TO_ADJUST   = ['producers','licensors','studios','genres','themes']
 
 # Place for functions
-
 def remove_square_braces(data):
 
     if data.strip() == '[]':
@@ -22,7 +25,7 @@ def remove_square_braces(data):
 
 def duration_to_minutes(duration):
 
-    matches = re.findall(r"(\d+)\s*(hr|min|sec)", duration)
+    matches = DURATION_PATTERN.findall(duration)
     total_seconds = 0
     for value, unit in matches:
         value = int(value)
@@ -34,9 +37,9 @@ def duration_to_minutes(duration):
             total_seconds += value
     return total_seconds / 60
 
-def remove_inverted_commas(s):
+def strip_list_quotes(s):
     
-    res = re.split(',', s)
+    res = str.split(',', s)
 
     temp_list = []
 
@@ -57,30 +60,25 @@ columns_to_delete = ['id', 'airing_date', 'synonymns', 'english_name', 'japanese
 clean_df = df.drop(columns_to_delete, axis='columns')
 
 # Dropping rows where score is NaN
-filtered_df = clean_df.dropna(subset='score')
+filtered_df = clean_df.dropna(subset='score').copy()
 
 # Dropping rows with unnecessary item types
-item_types_dropped = ['Music','CM','PV','Unknown']
-
-filtered_df = filtered_df[~filtered_df["item_type"].isin(item_types_dropped)]
+filtered_df = filtered_df[~filtered_df["item_type"].isin(ITEM_TYPES_DROPPED )].copy()
 
 # Sort based on score and ranked columns
 filtered_df = filtered_df.sort_values(by=['score', 'popularity'], ascending=[False, True])
 filtered_df = filtered_df.reset_index(drop=True)
 
 # Creating new rank based on score and popularity
-filtered_df['ranked'] = pd.Series(range(1,len(filtered_df) + 1))
-
-# columns strings to adjust
-columns_to_adjust = ['producers','licensors','studios','genres','themes']
+filtered_df['ranked'] = range(1,len(filtered_df) + 1) # Pandas creats series automatically
 
 # Replacing [] brackets
-for col in columns_to_adjust:
+for col in COLUMNS_TO_ADJUST  :
     filtered_df[col] = filtered_df[col].apply(remove_square_braces)
 
 # Removing the inverted commas from the columns
-for col in columns_to_adjust:
-    filtered_df[col] = filtered_df[col].apply(remove_inverted_commas)
+for col in COLUMNS_TO_ADJUST  :
+    filtered_df[col] = filtered_df[col].apply(strip_list_quotes)
 
 # Retrieving time in minutes from duration column
 filtered_df['duration'] = filtered_df['duration'].apply(duration_to_minutes)
@@ -89,9 +87,11 @@ filtered_df['duration'] = filtered_df['duration'].apply(duration_to_minutes)
 # This ensures that average times are segregated by type e.g. TV, Movie, etc.
 item_type_median = filtered_df.groupby('item_type')['duration'].agg('median')
 
-for row in range(len(filtered_df)):
-    if filtered_df.loc[row,'duration'] == 0:
-        filtered_df.loc[row, 'duration'] = item_type_median[filtered_df.loc[row,'item_type']]
+mask = filtered_df["duration"] == 0
+
+filtered_df.loc[mask, "duration"] = (
+    filtered_df.loc[mask, "item_type"].map(item_type_median)
+)
 
 # Renaming duration column to duration_in_minutes for better understanding
 filtered_df.rename(columns={'duration':'duration_in_minutes'},inplace=True)
