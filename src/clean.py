@@ -1,4 +1,5 @@
 import pandas as pd
+import numpy as np
 import re
 
 # Changing basic settings
@@ -7,6 +8,7 @@ pd.set_option('display.max_rows', 30000)
 pd.set_option('display.width', 0)
 
 # Constants
+UNKNOWN = 'Unknown'
 DURATION_PATTERN = re.compile(r"(\d+)\s*(hr|min|sec)")
 ITEM_TYPES_DROPPED  = ['Music','CM','PV','Unknown']
 COLUMNS_TO_ADJUST   = ['producers','licensors','studios','genres','themes']
@@ -39,7 +41,7 @@ def duration_to_minutes(duration):
 
 def strip_list_quotes(s):
     
-    res = str.split(',', s)
+    res = str.split(s,',')
 
     temp_list = []
 
@@ -48,6 +50,9 @@ def strip_list_quotes(s):
         temp_list.append(val.strip('"'))
 
     return ','.join(temp_list)
+
+def string_to_integer(s):
+    return int(s)
 
 
 # Reading data
@@ -80,17 +85,32 @@ for col in COLUMNS_TO_ADJUST  :
 for col in COLUMNS_TO_ADJUST  :
     filtered_df[col] = filtered_df[col].apply(strip_list_quotes)
 
+# Removing 'Unknown' values from the episodes column
+# Set all Unknowns in episodes column to NaN
+filtered_df.loc[filtered_df['episodes'] == UNKNOWN, 'episodes'] = np.NaN
+
+# For all Non-NaN cells - Convert them to integer
+mask = ~(filtered_df['episodes'].isna())
+
+filtered_df.loc[mask,'episodes'] = (filtered_df.loc[mask,'episodes'].map(string_to_integer))
+
+# Create a dictionary using group by which contains median episode numbers for each item type
+item_type_episodes_median = filtered_df.groupby('item_type')['episodes'].median()
+
+# Assign the median values to the NaN based on their respective item types
+filtered_df.loc[~mask,'episodes'] = (filtered_df.loc[~mask,'item_type'].map(item_type_episodes_median))
+
 # Retrieving time in minutes from duration column
 filtered_df['duration'] = filtered_df['duration'].apply(duration_to_minutes)
 
 # Filling average time of item types in duration column where duration is zero.
 # This ensures that average times are segregated by type e.g. TV, Movie, etc.
-item_type_median = filtered_df.groupby('item_type')['duration'].agg('median')
+item_type_episode_duration_median = filtered_df.groupby('item_type')['duration'].agg('median')
 
 mask = filtered_df["duration"] == 0
 
 filtered_df.loc[mask, "duration"] = (
-    filtered_df.loc[mask, "item_type"].map(item_type_median)
+    filtered_df.loc[mask, "item_type"].map(item_type_episode_duration_median)
 )
 
 # Renaming duration column to duration_in_minutes for better understanding
