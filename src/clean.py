@@ -68,14 +68,14 @@ clean_df = df.drop(columns_to_delete, axis='columns')
 filtered_df = clean_df.dropna(subset='score').copy()
 
 # Dropping rows with unnecessary item types
-filtered_df = filtered_df[~filtered_df["item_type"].isin(ITEM_TYPES_DROPPED )].copy()
+filtered_df = filtered_df[~filtered_df["item_type"].isin(ITEM_TYPES_DROPPED)].copy()
 
 # Sort based on score and ranked columns
 filtered_df = filtered_df.sort_values(by=['score', 'popularity'], ascending=[False, True])
 filtered_df = filtered_df.reset_index(drop=True)
 
 # Creating new rank based on score and popularity
-filtered_df['ranked'] = range(1,len(filtered_df) + 1) # Pandas creats series automatically
+filtered_df['ranked'] = range(1,len(filtered_df) + 1) # Pandas creates series automatically
 
 # Replacing [] brackets
 for col in COLUMNS_TO_ADJUST  :
