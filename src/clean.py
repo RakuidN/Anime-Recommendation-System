@@ -11,7 +11,9 @@ pd.set_option('display.width', 0)
 UNKNOWN = 'Unknown'
 DURATION_PATTERN = re.compile(r"(\d+)\s*(hr|min|sec)")
 ITEM_TYPES_DROPPED  = ['Music','CM','PV','Unknown']
-COLUMNS_TO_ADJUST   = ['producers','licensors','studios','genres','themes']
+COLUMNS_TO_ADJUST   = ['producers','studios','genres','themes']
+COLUMNS_TO_DELETE = ['id', 'airing_date', 'synonymns', 'english_name', 'japanese_name', 'german_name', 'french_name',
+                     'spanish_name', 'background', 'premier_date', 'broadcast_date', 'demographic','licensors']
 
 # Place for functions
 def remove_square_braces(data):
@@ -59,10 +61,7 @@ def string_to_integer(s):
 df = pd.read_csv('../Datasets/Raw/anime_entries.csv')
 
 # Removing unwanted columns
-columns_to_delete = ['id', 'airing_date', 'synonymns', 'english_name', 'japanese_name', 'german_name', 'french_name',
-                     'spanish_name', 'background', 'premier_date', 'broadcast_date', 'demographic']
-
-clean_df = df.drop(columns_to_delete, axis='columns')
+clean_df = df.drop(COLUMNS_TO_DELETE, axis='columns')
 
 # Dropping rows where score is NaN
 filtered_df = clean_df.dropna(subset='score').copy()
@@ -77,17 +76,14 @@ filtered_df = filtered_df.reset_index(drop=True)
 # Creating new rank based on score and popularity
 filtered_df['ranked'] = range(1,len(filtered_df) + 1) # Pandas creates series automatically
 
-# Replacing [] brackets
+# Replacing [] brackets & Removing the inverted commas from the columns
 for col in COLUMNS_TO_ADJUST  :
     filtered_df[col] = filtered_df[col].apply(remove_square_braces)
-
-# Removing the inverted commas from the columns
-for col in COLUMNS_TO_ADJUST  :
     filtered_df[col] = filtered_df[col].apply(strip_list_quotes)
 
 # Removing 'Unknown' values from the episodes column
 # Set all Unknowns in episodes column to NaN
-filtered_df.loc[filtered_df['episodes'] == UNKNOWN, 'episodes'] = np.NaN
+filtered_df.loc[filtered_df['episodes'] == UNKNOWN, 'episodes'] = np.nan
 
 # For all Non-NaN cells - Convert them to integer
 mask = ~(filtered_df['episodes'].isna())
